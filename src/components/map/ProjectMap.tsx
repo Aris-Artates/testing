@@ -61,11 +61,17 @@ function iconFor(color: string, selected = false): L.DivIcon {
 
 function popupHtml(p: Project): string {
   const rows: Array<[string, string]> = [
-    ["Implementing agency", p.agency],
+    ["Implementing agency", p.agencyName || p.agency],
     ["Indicative cost", p.costValue > 0 ? formatPeso(p.costValue) : p.cost],
     ["Fiscal year", p.fiscalYear || "—"],
     ["Tier", p.tierType || "—"],
     ["Typology", p.typology || "—"],
+    ...((p.classification
+      ? [["Classification", p.classification]]
+      : []) as Array<[string, string]>),
+    ...((p.district ? [["District / office", p.district]] : []) as Array<
+      [string, string]
+    >),
     ["Location", `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`],
   ];
 

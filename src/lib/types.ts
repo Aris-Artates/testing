@@ -30,6 +30,8 @@ export interface Project {
   id: string;
   name: string;
   agency: string;
+  /** Full agency name from the directory; falls back to the acronym. */
+  agencyName: string;
   agencyId: string;
   classification: string;
   cost: string;
@@ -58,11 +60,32 @@ export interface Facets {
   tiers: string[];
   classifications: string[];
   provinces: string[];
+  /** Agency code -> full agency name, for the filter labels. */
+  agencyLabels: Record<string, string>;
+}
+
+/** An entry from the agency directory the importer recovers. */
+export interface Agency {
+  id: string;
+  code: string;
+  name: string;
+  logo?: string;
+}
+
+/**
+ * What the pin colours actually encode. Derived from the data rather than
+ * assumed — in the live export `pin_color` tracks typology, not status.
+ */
+export interface Legend {
+  field: "typology" | "status";
+  items: Array<{ label: string; color: string }>;
 }
 
 export interface Dataset {
   projects: Project[];
   facets: Facets;
+  agencies: Agency[];
+  legend: Legend;
   /** Records dropped because they had no usable coordinates. */
   skipped: number;
   meta: DatasetMeta;
@@ -73,6 +96,10 @@ export interface DatasetMeta {
   source?: string;
   generated_at?: string;
   as_of?: string;
+  /** Records in the source register, including those that could not be mapped. */
+  records_in_source?: number;
+  /** Whether draft / not-yet-endorsed records were withheld. */
+  excludes_unendorsed?: boolean;
   [key: string]: unknown;
 }
 
@@ -90,6 +117,12 @@ export interface Filters {
   /** Id from SORT_OPTIONS — orders the results panel, not the map. */
   sort: string;
 }
+
+/**
+ * Placeholder the loader assigns to records with no agency, so they stay
+ * filterable. Excluded from "implementing agencies" counts — it is not one.
+ */
+export const UNSPECIFIED_AGENCY = "Unspecified";
 
 export const EMPTY_FILTERS: Filters = {
   search: "",
@@ -112,6 +145,7 @@ export const EMPTY_FACETS: Facets = {
   tiers: [],
   classifications: [],
   provinces: [],
+  agencyLabels: {},
 };
 
 /* ------------------------------------------------------------------ */

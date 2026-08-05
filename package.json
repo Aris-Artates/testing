@@ -9,6 +9,7 @@
     "lint": "eslint",
     "data:generate": "node scripts/generate-dataset.mjs",
     "data:convert": "node scripts/convert-export.mjs",
+    "data:import": "node scripts/import-ims-dump.mjs",
     "data:sync": "node --env-file-if-exists=.env.local scripts/sync-from-ims.mjs"
   },
   "dependencies": {

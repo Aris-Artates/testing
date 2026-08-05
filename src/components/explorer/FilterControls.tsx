@@ -52,6 +52,9 @@ export default function FilterControls({
           options={facets.agencies}
           allLabel="All agencies"
           onChange={(v) => set("agency", v)}
+          // The project rows carry acronyms; the directory supplies the full
+          // names, which is what a member of the public will recognise.
+          labels={facets.agencyLabels}
         />
         <Select
           label="Status"
@@ -170,6 +173,7 @@ function Select({
   allLabel,
   onChange,
   className = "",
+  labels,
 }: {
   label: string;
   value: string;
@@ -177,8 +181,10 @@ function Select({
   allLabel: string;
   onChange: (value: string) => void;
   className?: string;
+  labels?: Record<string, string>;
 }) {
-  // A facet with nothing in it would be a dead control — hide it instead.
+  // A facet with nothing in it — or one with too many values to be a usable
+  // dropdown — would be a dead control. Hide it instead.
   if (options.length === 0) return null;
 
   return (
@@ -193,7 +199,7 @@ function Select({
         <option value="ALL">{allLabel}</option>
         {options.map((option) => (
           <option key={option} value={option}>
-            {option}
+            {labels?.[option] ?? option}
           </option>
         ))}
       </select>

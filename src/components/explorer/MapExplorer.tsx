@@ -32,6 +32,7 @@ import { formatCount, formatPesoCompact } from "@/lib/format";
 import {
   EMPTY_FACETS,
   EMPTY_FILTERS,
+  UNSPECIFIED_AGENCY,
   type Dataset,
   type Filters,
   type Project,
@@ -158,7 +159,8 @@ export default function MapExplorer() {
     const agencies = new Set<string>();
     for (let i = 0; i < filtered.length; i++) {
       cost += filtered[i].costValue;
-      agencies.add(filtered[i].agency);
+      const agency = filtered[i].agency;
+      if (agency !== UNSPECIFIED_AGENCY) agencies.add(agency);
     }
     return { cost, agencies: agencies.size };
   }, [filtered]);
@@ -180,14 +182,20 @@ export default function MapExplorer() {
     (filters.status !== "ALL" ? 1 : 0) +
     (filters.costRange !== "ALL" ? 1 : 0);
 
-  const legend = useMemo(() => {
-    const seen = new Map<string, string>();
-    for (let i = 0; i < projects.length && seen.size < 8; i++) {
-      const p = projects[i];
-      if (!seen.has(p.status)) seen.set(p.status, p.pinColor);
-    }
-    return Array.from(seen, ([status, color]) => ({ status, color }));
-  }, [projects]);
+  // What the pin colours encode is read off the data, not assumed — in the live
+  // export pin_color tracks typology rather than status.
+  const legend = dataset?.legend;
+
+  /**
+   * Records the register holds but the map cannot show. Stated plainly so the
+   * map is not read as the complete register: 11% of the live export has no
+   * usable coordinates.
+   */
+  const sourceCount = Math.max(
+    dataset?.meta.records_in_source ?? 0,
+    projects.length + (dataset?.skipped ?? 0),
+  );
+  const unmapped = sourceCount - projects.length;
 
   const handleSelect = useCallback((id: string) => {
     setSelectedId(id);
@@ -260,8 +268,10 @@ export default function MapExplorer() {
           value={dataset ? formatCount(filtered.length) : "—"}
           hint={
             dataset && filtered.length !== projects.length
-              ? `of ${formatCount(projects.length)} total`
-              : "across Eastern Visayas"
+              ? `of ${formatCount(projects.length)} mapped`
+              : unmapped > 0
+                ? `of ${formatCount(sourceCount)} in the register`
+                : "across Eastern Visayas"
           }
           accent
         />
@@ -436,20 +446,21 @@ export default function MapExplorer() {
       </div>
 
       <div className={`mt-4 grid gap-3 lg:grid-cols-2 ${expanded ? "hidden" : ""}`}>
-        {legend.length > 0 && (
+        {legend && legend.items.length > 0 && (
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 shadow-sm">
             <p className="mb-2 inline-flex items-center gap-1.5 font-semibold text-slate-700">
               <Layers className="h-3.5 w-3.5" aria-hidden />
-              Pin colour — project status
+              Pin colour — project{" "}
+              {legend.field === "typology" ? "typology" : "status"}
             </p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              {legend.map((item) => (
+              {legend.items.map((item) => (
                 <span
-                  key={item.status}
+                  key={item.label}
                   className="inline-flex items-center gap-1.5"
                 >
                   <PinSwatch color={item.color} />
-                  {item.status}
+                  {item.label}
                 </span>
               ))}
             </div>
@@ -475,12 +486,11 @@ export default function MapExplorer() {
           </div>
           <p className="mt-2 text-[11px] text-slate-400">
             Zoom in, or click a merged pin, to break it apart.
-            {dataset && dataset.skipped > 0 && (
+            {unmapped > 0 && (
               <>
                 {" "}
-                {formatCount(dataset.skipped)} record
-                {dataset.skipped === 1 ? "" : "s"} without coordinates are not
-                plotted.
+                {formatCount(unmapped)} of {formatCount(sourceCount)} records in
+                the register have no usable coordinates and are not plotted.
               </>
             )}
           </p>

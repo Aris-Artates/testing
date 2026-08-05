@@ -3,7 +3,7 @@ import path from "node:path";
 
 import type { HeroStats } from "@/components/site/Hero";
 import { normalizeDataset } from "./normalize";
-import type { SiteConfig } from "./types";
+import { UNSPECIFIED_AGENCY, type SiteConfig } from "./types";
 
 const DATA_DIR = path.join(process.cwd(), "public", "data");
 
@@ -30,7 +30,7 @@ export async function getHeroStats(): Promise<HeroStats> {
 
     for (const project of dataset.projects) {
       investment += project.costValue;
-      agencies.add(project.agency);
+      if (project.agency !== UNSPECIFIED_AGENCY) agencies.add(project.agency);
       if (project.fiscalYear) years.add(project.fiscalYear);
     }
 

@@ -1,17 +1,26 @@
 # RDC VIII — Regional Investment Portal
 
 Public front page for the Regional Development Council VIII (Eastern Visayas),
-built around a Leaflet map that plots the full project register — ~10,000
-geotagged records — without freezing the browser.
+built around a Leaflet map that plots the full project register — currently
+**7,579 geotagged projects worth ₱374.62 B across 62 agencies** — without
+freezing the browser.
 
 Everything on the page is read from two JSON files. No code changes are needed
 to publish new data or new copy.
 
 ```bash
 npm install
-npm run data:generate   # writes a 10,000-record sample dataset
 npm run dev             # http://localhost:3000
 ```
+
+To load a fresh IMS dashboard dump:
+
+```bash
+npm run data:import -- "path/to/dump.txt"
+```
+
+`npm run data:generate` writes a synthetic 10,000-record dataset instead, for
+load testing without touching real records.
 
 ## The data contract
 
@@ -57,6 +66,9 @@ a raw IMS export can be dropped in as-is:
 | `cost` as `"PHP30,000.00"`, `"₱ 1,200,000"`, or `30000` | parsed to a number for the totals |
 | `geolocation` as `"lat, lng"`, or separate `lat` / `lng` fields | records with no usable coordinates are counted and reported under the map, not silently dropped |
 | a missing `agency_list` | agencies are derived from the records |
+| an `agency_list` that is HTML rather than an array | ignored, agencies derived from the records |
+| `<br/>` display-wrapping inside any text field | stripped |
+| an `agencies` directory (`{id, code, name, logo}`) | used to label the filter with full agency names |
 
 `divIcon` blobs in the export are ignored — marker icons are built from
 `pin_color` in CSS, which is why the payload can shed roughly a third of its
@@ -74,7 +86,67 @@ directly. That is deliberate:
 - If the IMS is down or mid-migration, the portal keeps serving the last good
   snapshot instead of showing an error to the public.
 
-### One-off, from a downloaded file
+### From an IMS dashboard dump
+
+```bash
+npm run data:import -- "heres the data.txt" [--exclude-unendorsed]
+```
+
+[import-ims-dump.mjs](scripts/import-ims-dump.mjs) takes the dump exactly as the
+IMS emits it — a `{agency_list, projects}` object where `projects` is keyed by
+row index and `agency_list` is a blob of rendered HTML. Any preamble before the
+first `{` is skipped, so a copied-out console dump works as-is.
+
+It reports everything it changes. From the current register (8,548 records):
+
+| | |
+| --- | --- |
+| Published | 7,579 |
+| No coordinates | 938 (11.0%) |
+| Coordinates outside Eastern Visayas | 31 |
+| Names with `<br/>` wrapping removed | 7,404 |
+| Statuses normalised | 4,908 |
+| Records with no pin colour → grey | 662 |
+
+**Why each rule exists** — every one came from something in a real dump:
+
+- **`<br/>` stripping.** The IMS hard-wraps text for display by injecting
+  `<br/>` every ~30 characters, which lands *mid-word* in 5,318 of 8,548 names
+  ("Procurement Of Soil Testing Ki`<br/>`t"). The tag is removed with no
+  replacement, which rejoins the word; where the wrap fell on a space, the space
+  is still there.
+- **Status normalisation.** "Send to RDC" (5,495 records) and "Sent to RDC"
+  (540) are the same status spelled two ways — left alone they split the filter
+  and legend in two. "Submit to Agency Head" is relabelled "For Agency Head
+  approval" so it reads as a state rather than an instruction.
+- **Coordinate rejection.** 31 records sit outside the region: longitudes of
+  1565, 2285 and 14164, a pair in Baja California (24.13, −110.31) and one in
+  Nigeria (10.59, 10.59). Left in, they either fail to plot or drag the map out
+  to world scale. They are counted and listed, not silently dropped.
+- **Agency directory.** The project rows carry acronyms only; the full names and
+  logos exist nowhere but the rendered `agency_list` HTML. The importer parses
+  them out, so the filter reads "Department of Public Works and Highways VIII"
+  instead of "DPWH VIII".
+- **Province derivation.** `district` holds engineering-district and office names
+  ("Eastern Samar DEO", "Leyte 2nd DEO", "Tacloban City District"), not
+  "Province — District". The importer matches province and city names, longest
+  first so "Southern Leyte" is not swallowed by "Leyte" — recovering a province
+  for 4,247 records.
+
+### ⚠ Unendorsed records are public by default
+
+**2,160 of the published records are `Draft` or `For Agency Head approval`** —
+not yet endorsed by the submitting agency. They currently appear on the public
+map alongside endorsed projects, with only the status chip to distinguish them.
+
+Whether draft proposals should be publicly visible is the council's call, not a
+technical one. To withhold them:
+
+```bash
+npm run data:import -- "dump.txt" --exclude-unendorsed
+```
+
+### One-off, from a clean JSON export
 
 ```bash
 node scripts/convert-export.mjs path/to/raw-export.json
@@ -199,21 +271,33 @@ The results panel and the map share one filter set:
 
 | Filter | Source | Notes |
 | --- | --- | --- |
-| Free text | `name`, `id`, `agency`, `district` | debounced, matched against a precomputed lowercase haystack |
-| Implementing agency | `agency` / `agency_list` | |
-| Status | `status` | also drives the map legend colours |
-| **Budget** | parsed from `cost` | six bands: under ₱10 M, ₱10–50 M, ₱50–200 M, ₱200 M–₱1 B, over ₱1 B, and *no indicated cost* — edit them in [costRanges.ts](src/lib/costRanges.ts) |
+| Free text | `name`, `id`, `agency`, `district`, `classification` | debounced, matched against a precomputed lowercase haystack |
+| Implementing agency | `agency` / `agency_list` | labelled with full names from the agency directory |
+| Status | `status` | |
+| **Budget** | parsed from `cost` | eight bands, tuned to the register's real distribution |
 | Fiscal year | `fiscal_year` | |
-| Typology | `typology` | |
-| Province | derived from `district` | splits `"Leyte — 1st District"` on the dash; hidden when no record carries a province |
+| Typology | `typology` | this is what pin colour encodes |
+| Province | derived from `district` | |
 | Funding tier | `tier_type` | |
-| Fund source | `classification` | `"none"` is treated as unset |
+| Fund source | `classification` | 173 distinct values in the live data, so it is **not** offered as a dropdown — see below |
 
 Fiscal year, typology, province, tier, and fund source sit behind a **More
-filters** disclosure with a count badge, so the panel opens uncluttered. Any
-facet with no values in the dataset hides its control rather than rendering an
-empty dropdown. The results panel can also be sorted by budget or name — sorting
-touches the list only, never the map layer.
+filters** disclosure with a count badge, so the panel opens uncluttered. The
+results panel can also be sorted by budget or name — sorting touches the list
+only, never the map layer.
+
+**Facets hide themselves** when they have no values, or more than
+`MAX_FACET_OPTIONS` (40) of them. A 173-option dropdown is not a control anyone
+can use, so `classification` folds into the free-text search instead — it is
+still findable, just not enumerable. Raise the cap in
+[normalize.ts](src/lib/normalize.ts) if that changes.
+
+**Budget bands** are tuned to what the register actually holds: median ₱20 M,
+p90 ₱105 M, largest ₱3.6 B. Each band carries 13–19% of the register, so every
+option returns a useful slice. The first pass used ₱10 M / ₱50 M / ₱200 M / ₱1 B
+thresholds, which crammed 97% of records into three bands and left "over ₱1 B"
+matching just 17 — retune in [costRanges.ts](src/lib/costRanges.ts) if the
+register's shape changes.
 
 `Match map view` narrows the list to what is currently on screen, and
 `Download results (CSV)` exports exactly the current selection.
@@ -245,6 +329,13 @@ zoom buttons, or pinch on touch.
 **Pins** are teardrops tinted by `pin_color`, anchored at the tip so they point
 at the real coordinate. The project selected in the results list swells to 135%
 and gains a gold ring, so you can see which one you clicked.
+
+In the live data `pin_color` maps one-to-one onto **typology**, not status —
+Capital Investment green, Government Facilities purple, Technical Assistance red,
+Others amber, Relending pink, and 662 records with no colour rendered grey. The
+legend derives which field the colours track by checking whether every colour
+resolves to a single typology, and falls back to status if not, so it cannot end
+up mislabelled by a change in the source data.
 
 **Merged pins** are coloured by how many projects they hold, on a warm
 sequential ramp — the denser the area, the hotter the bubble:
@@ -282,10 +373,12 @@ public/images/
   rdc8-mark.png          logo mark alone, used in the header and footer
   hero/                  hero slideshow photographs
 scripts/
-  generate-dataset.mjs   deterministic 10k sample dataset
-  convert-export.mjs     raw IMS export file -> portal format
+  import-ims-dump.mjs    IMS dashboard dump -> portal format, with a report
+  generate-dataset.mjs   deterministic 10k synthetic dataset for load testing
+  convert-export.mjs     clean JSON export -> portal format
   sync-from-ims.mjs      scheduled pull from the IMS, atomic publish
-  lib/flatten.mjs        conversion shared by both of the above
+  lib/flatten.mjs        conversion shared by convert-export and sync
+  lib/clean.mjs          the cleaning rules, one per observed data quirk
 src/app/
   layout.tsx             metadata, fonts, skip link
   page.tsx               server shell composing every section
@@ -306,8 +399,16 @@ src/lib/                 types, normalize, format, costRanges, mapStyles,
 
 ## Notes for going live
 
-- The sample dataset is synthetic. Names, costs, and coordinates are generated;
-  replace it with a real export before publishing.
+- **Decide on the 2,160 unendorsed records** — see the warning above. This is
+  the one item that should be settled before the site is public.
+- **969 records (11%) are missing from the map** because the register has no
+  usable coordinates for them. The page says so under the legend rather than
+  implying the map is the complete register, but the real fix is upstream: the
+  IMS should require coordinates on submission.
+- Project names come through title-cased by the IMS, which mangles acronyms
+  ("Uep Alumni Complex", "Oo1: Ensure Safe...", "Cssp-access Roads"). The
+  importer leaves them as-is rather than guessing at re-capitalisation; fixing it
+  properly means fixing the casing at source.
 - Two hero photographs had a DICT regional-office branding bar along the bottom;
   it was cropped off so it would not read as the council's own banner. The
   `public-briefing` photo was shot at a mall venue — the storefront signage
