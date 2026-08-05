@@ -1,0 +1,136 @@
+{
+  "agency": {
+    "short": "RDC VIII",
+    "name": "Regional Development Council VIII",
+    "tagline": "The highest policy-making and coordinating body for development planning and investment programming in Eastern Visayas.",
+    "region": "Region VIII · Eastern Visayas",
+    "portalUrl": "https://evims.rdc8ims.online/wp-login.php"
+  },
+  "hero": {
+    "eyebrow": "Regional Investment Portal",
+    "title": "Every regional development project, on one public map.",
+    "subtitle": "Search and inspect the programs and projects endorsed to the Regional Development Council VIII — their implementing agency, indicative cost, funding tier, and exact location across the six provinces of Eastern Visayas.",
+    "primaryCta": { "label": "Explore the investment map", "href": "#map" },
+    "secondaryCta": { "label": "Read announcements", "href": "#announcements" }
+  },
+  "announcements": [
+    {
+      "id": "a-2026-07",
+      "date": "2026-07-28",
+      "category": "Full Council",
+      "title": "RDC VIII endorses the FY 2027 Regional Development Investment Program",
+      "summary": "The Full Council approved the endorsement of Tier 2 proposals to the National Economic and Development Authority for inclusion in the national budget call.",
+      "href": "#announcements"
+    },
+    {
+      "id": "a-2026-06",
+      "date": "2026-06-15",
+      "category": "Advisory",
+      "title": "Submission window for FY 2028 project proposals now open",
+      "summary": "Regional line agencies and local government units may submit project proposals through the Investment Monitoring System until 30 September 2026.",
+      "href": "#announcements"
+    },
+    {
+      "id": "a-2026-05",
+      "date": "2026-05-30",
+      "category": "Transparency",
+      "title": "First semester physical and financial accomplishment report published",
+      "summary": "Implementation status of ongoing regional projects for the first semester of 2026 is now available for public download.",
+      "href": "#transparency"
+    },
+    {
+      "id": "a-2026-04",
+      "date": "2026-04-22",
+      "category": "Sectoral Committee",
+      "title": "Infrastructure Committee reviews flood control portfolio",
+      "summary": "The committee assessed proposed drainage and flood mitigation works across Samar and Leyte ahead of the mid-year council session.",
+      "href": "#announcements"
+    },
+    {
+      "id": "a-2026-03",
+      "date": "2026-03-11",
+      "category": "Public Notice",
+      "title": "Geotagged project data refreshed",
+      "summary": "Coordinates for all monitored projects have been validated against agency submissions and republished on the public investment map.",
+      "href": "#map"
+    },
+    {
+      "id": "a-2026-02",
+      "date": "2026-02-04",
+      "category": "Advisory",
+      "title": "Schedule of RDC VIII Full Council meetings for 2026",
+      "summary": "Quarterly Full Council sessions are set for March, June, September, and December. Sessions are open to accredited observers.",
+      "href": "#announcements"
+    }
+  ],
+  "services": [
+    {
+      "label": "Submit a project proposal",
+      "href": "https://evims.rdc8ims.online/wp-login.php",
+      "description": "Agencies and LGUs file proposals for council review through the Investment Monitoring System.",
+      "external": true
+    },
+    {
+      "label": "Request public records",
+      "href": "#contact",
+      "description": "File a Freedom of Information request for council resolutions, minutes, and reports."
+    },
+    {
+      "label": "Track a project",
+      "href": "#map",
+      "description": "Look up status, funding tier, and implementing agency by project name or ID."
+    },
+    {
+      "label": "Download open data",
+      "href": "#map",
+      "description": "Export the filtered project register as CSV for research and reporting."
+    }
+  ],
+  "transparency": [
+    {
+      "label": "Council resolutions",
+      "href": "#transparency",
+      "description": "Full Council and Executive Committee issuances."
+    },
+    {
+      "label": "Regional Development Plan",
+      "href": "#transparency",
+      "description": "The medium-term plan guiding regional investment."
+    },
+    {
+      "label": "Regional Development Investment Program",
+      "href": "#transparency",
+      "description": "Programmed projects by fiscal year and tier."
+    },
+    {
+      "label": "Physical and financial reports",
+      "href": "#transparency",
+      "description": "Semestral accomplishment and utilization reports."
+    },
+    {
+      "label": "Freedom of Information manual",
+      "href": "#transparency",
+      "description": "How to request records and how requests are handled."
+    },
+    {
+      "label": "Citizen's Charter",
+      "href": "#transparency",
+      "description": "Frontline services, requirements, and processing times."
+    }
+  ],
+  "contact": {
+    "office": "RDC VIII Secretariat — NEDA Regional Office VIII",
+    "address": "Government Center, Candahug, Palo, Leyte 6501",
+    "phone": "(053) 000-0000",
+    "email": "secretariat@rdc8.gov.ph",
+    "hours": "Monday to Friday, 8:00 AM – 5:00 PM"
+  },
+  "footerLinks": [
+    { "label": "GOV.PH", "href": "https://www.gov.ph", "external": true },
+    { "label": "NEDA", "href": "https://neda.gov.ph", "external": true },
+    { "label": "Open Data Philippines", "href": "https://data.gov.ph", "external": true },
+    { "label": "Official Gazette", "href": "https://www.officialgazette.gov.ph", "external": true },
+    { "label": "Freedom of Information", "href": "https://www.foi.gov.ph", "external": true },
+    { "label": "Staff Portal", "href": "https://evims.rdc8ims.online/wp-login.php", "external": true }
+  ]
+}

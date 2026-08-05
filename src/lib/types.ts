@@ -1,0 +1,137 @@
+/**
+ * Shape of the data the portal reads. Everything the front page shows comes from
+ * `public/data/projects.json` and `public/data/site.json` — no code changes needed
+ * to publish new figures.
+ */
+
+/** A record exactly as it comes out of the IMS export (all fields optional/loose). */
+export interface RawProject {
+  id?: string | number;
+  name?: string;
+  agency?: string;
+  agency_id?: string | number;
+  classification?: string;
+  cost?: string | number;
+  district?: string;
+  fiscal_year?: string | number;
+  geolocation?: string;
+  lat?: number | string;
+  lng?: number | string;
+  status?: string;
+  target_date?: string;
+  tier_type?: string;
+  typology?: string;
+  pin_color?: string;
+  [key: string]: unknown;
+}
+
+/** A record after normalisation — numbers are numbers, coordinates are split out. */
+export interface Project {
+  id: string;
+  name: string;
+  agency: string;
+  agencyId: string;
+  classification: string;
+  cost: string;
+  /** Peso value parsed out of `cost`, 0 when unparseable. */
+  costValue: number;
+  district: string;
+  fiscalYear: string;
+  lat: number;
+  lng: number;
+  status: string;
+  targetDate: string;
+  tierType: string;
+  typology: string;
+  pinColor: string;
+  /** Pre-lowercased haystack so filtering never calls toLowerCase() in a hot loop. */
+  search: string;
+}
+
+export interface Facets {
+  agencies: string[];
+  statuses: string[];
+  fiscalYears: string[];
+  typologies: string[];
+  tiers: string[];
+}
+
+export interface Dataset {
+  projects: Project[];
+  facets: Facets;
+  /** Records dropped because they had no usable coordinates. */
+  skipped: number;
+  meta: DatasetMeta;
+}
+
+export interface DatasetMeta {
+  region?: string;
+  source?: string;
+  generated_at?: string;
+  as_of?: string;
+  [key: string]: unknown;
+}
+
+export interface Filters {
+  search: string;
+  agency: string;
+  status: string;
+  fiscalYear: string;
+  typology: string;
+}
+
+export const EMPTY_FILTERS: Filters = {
+  search: "",
+  agency: "ALL",
+  status: "ALL",
+  fiscalYear: "ALL",
+  typology: "ALL",
+};
+
+/* ------------------------------------------------------------------ */
+/* site.json — the editorial content of the front page                  */
+/* ------------------------------------------------------------------ */
+
+export interface SiteLink {
+  label: string;
+  href: string;
+  description?: string;
+  external?: boolean;
+}
+
+export interface Announcement {
+  id: string;
+  date: string;
+  category: string;
+  title: string;
+  summary: string;
+  href?: string;
+}
+
+export interface SiteConfig {
+  agency: {
+    short: string;
+    name: string;
+    tagline: string;
+    region: string;
+    portalUrl: string;
+  };
+  hero: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    primaryCta: SiteLink;
+    secondaryCta: SiteLink;
+  };
+  announcements: Announcement[];
+  services: SiteLink[];
+  transparency: SiteLink[];
+  contact: {
+    office: string;
+    address: string;
+    phone: string;
+    email: string;
+    hours: string;
+  };
+  footerLinks: SiteLink[];
+}
