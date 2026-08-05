@@ -54,7 +54,8 @@ body {
   border-radius: 6px;
 }
 
-/* Project pins — a shared DivIcon per colour, styled entirely in CSS. */
+/* Project pins — one shared DivIcon per colour, drawn as an inline SVG
+   teardrop so nothing has to be fetched per marker. */
 .rdc-pin-wrap {
   background: none;
   border: none;
@@ -62,19 +63,32 @@ body {
 
 .rdc-pin {
   display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 9999px;
-  border: 2px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.45);
-  transition: transform 0.12s ease;
+  filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.4));
+  transform-origin: 50% 100%;
+  transition: transform 0.13s ease;
 }
 
 .rdc-pin-wrap:hover .rdc-pin {
-  transform: scale(1.35);
+  transform: scale(1.18) translateY(-2px);
 }
 
-/* Cluster bubbles */
+/* The selected pin sits above its neighbours and gets a gold ring. */
+.rdc-pin--selected {
+  filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.5));
+  animation: rdc-pin-drop 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+@keyframes rdc-pin-drop {
+  from {
+    transform: translateY(-10px) scale(0.85);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Cluster bubbles — fill and diameter come from the count-graduated scale in
+   src/lib/mapStyles.ts, so the legend and the map can never disagree. */
 .rdc-cluster-wrap {
   background: none;
   border: none;
@@ -85,17 +99,18 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  background: rgba(11, 58, 111, 0.9);
-  color: #ffffff;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-  border: 3px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 2px 10px rgba(11, 58, 111, 0.35);
+  letter-spacing: -0.02em;
+  border: 3px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.3);
+  transition: transform 0.12s ease;
 }
 
 .rdc-cluster-wrap:hover .rdc-cluster {
-  background: rgba(29, 78, 216, 0.95);
+  transform: scale(1.08);
+  border-color: #ffffff;
 }
 
 /* Popup card */

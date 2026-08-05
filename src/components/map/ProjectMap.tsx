@@ -8,6 +8,12 @@ import "leaflet.markercluster/dist/MarkerCluster.css";
 
 import type { Project } from "@/lib/types";
 import { escapeHtml, formatPeso } from "@/lib/format";
+import {
+  clusterStep,
+  PIN_HEIGHT,
+  PIN_WIDTH,
+  pinSvg,
+} from "@/lib/mapStyles";
 
 export interface MapBounds {
   north: number;
@@ -33,17 +39,22 @@ const REGION_BOUNDS = L.latLngBounds([9.55, 123.6], [12.95, 126.1]);
  */
 const iconCache = new Map<string, L.DivIcon>();
 
-function iconFor(color: string): L.DivIcon {
-  let icon = iconCache.get(color);
+function iconFor(color: string, selected = false): L.DivIcon {
+  const key = selected ? `sel:${color}` : color;
+  let icon = iconCache.get(key);
   if (!icon) {
+    const scale = selected ? 1.35 : 1;
+    const w = PIN_WIDTH * scale;
+    const h = PIN_HEIGHT * scale;
     icon = L.divIcon({
-      className: "rdc-pin-wrap",
-      html: `<span class="rdc-pin" style="background:${color}"></span>`,
-      iconSize: [16, 16],
-      iconAnchor: [8, 8],
-      popupAnchor: [0, -10],
+      className: `rdc-pin-wrap${selected ? " rdc-pin-wrap--selected" : ""}`,
+      html: pinSvg(color, selected),
+      iconSize: [w, h],
+      // Anchored at the tip, so the pin points at the actual coordinate.
+      iconAnchor: [w / 2, h],
+      popupAnchor: [0, -h + 4],
     });
-    iconCache.set(color, icon);
+    iconCache.set(key, icon);
   }
   return icon;
 }
@@ -79,12 +90,14 @@ function popupHtml(p: Project): string {
 
 function clusterIcon(cluster: L.MarkerCluster): L.DivIcon {
   const count = cluster.getChildCount();
-  const size = count < 10 ? 36 : count < 100 ? 44 : count < 1000 ? 52 : 62;
+  const step = clusterStep(count);
   const label = count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count);
+
   return L.divIcon({
     className: "rdc-cluster-wrap",
-    html: `<span class="rdc-cluster" style="width:${size}px;height:${size}px">${label}</span>`,
-    iconSize: L.point(size, size),
+    html: `<span class="rdc-cluster" style="width:${step.size}px;height:${step.size}px;background:${step.fill};color:${step.text}">${label}</span>`,
+    iconSize: L.point(step.size, step.size),
+    iconAnchor: [step.size / 2, step.size / 2],
   });
 }
 
@@ -98,6 +111,9 @@ export default function ProjectMap({
   const mapRef = useRef<L.Map | null>(null);
   const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
   const markersRef = useRef(new Map<string, L.Marker>());
+  /** Pin colour per project id, so a highlighted pin can be restored. */
+  const colorsRef = useRef(new Map<string, string>());
+  const highlightedRef = useRef<{ id: string; color: string } | null>(null);
   const hintTimer = useRef<number | undefined>(undefined);
   const [hint, setHint] = useState(false);
 
@@ -232,6 +248,8 @@ export default function ProjectMap({
 
     cluster.clearLayers();
     markersRef.current.clear();
+    colorsRef.current.clear();
+    highlightedRef.current = null;
 
     const markers: L.Marker[] = new Array(projects.length);
     for (let i = 0; i < projects.length; i++) {
@@ -252,6 +270,7 @@ export default function ProjectMap({
       marker.on("click", () => selectRef.current(p.id));
       markers[i] = marker;
       markersRef.current.set(p.id, marker);
+      colorsRef.current.set(p.id, p.pinColor);
     }
 
     // addLayers() batches the whole set into one clustering pass.
@@ -262,10 +281,25 @@ export default function ProjectMap({
   useEffect(() => {
     const map = mapRef.current;
     const cluster = clusterRef.current;
-    if (!map || !cluster || !selectedId) return;
+    if (!map || !cluster) return;
 
+    // Return the previously selected pin to its normal size first.
+    const previous = highlightedRef.current;
+    if (previous && previous.id !== selectedId) {
+      const marker = markersRef.current.get(previous.id);
+      marker?.setIcon(iconFor(previous.color));
+      marker?.setZIndexOffset(0);
+      highlightedRef.current = null;
+    }
+
+    if (!selectedId) return;
     const marker = markersRef.current.get(selectedId);
-    if (!marker) return;
+    const color = colorsRef.current.get(selectedId);
+    if (!marker || !color) return;
+
+    marker.setIcon(iconFor(color, true));
+    marker.setZIndexOffset(1000);
+    highlightedRef.current = { id: selectedId, color };
 
     cluster.zoomToShowLayer(marker, () => {
       marker.openPopup();

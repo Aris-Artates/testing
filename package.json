@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "data:generate": "node scripts/generate-dataset.mjs",
-    "data:convert": "node scripts/convert-export.mjs"
+    "data:convert": "node scripts/convert-export.mjs",
+    "data:sync": "node --env-file-if-exists=.env.local scripts/sync-from-ims.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4",

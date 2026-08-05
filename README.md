@@ -63,14 +63,109 @@ a raw IMS export can be dropped in as-is:
 size. `status` drives the map legend, and the first `pin_color` seen for each
 status becomes that status's legend swatch.
 
-**Converting a real export:**
+## Updating the data
+
+The portal reads a published JSON snapshot; it never talks to the IMS database
+directly. That is deliberate:
+
+- No database credentials sit on the public web server.
+- A public map that queries MySQL on every visit is a denial-of-service waiting
+  to happen. A static file is served from cache or a CDN.
+- If the IMS is down or mid-migration, the portal keeps serving the last good
+  snapshot instead of showing an error to the public.
+
+### One-off, from a downloaded file
 
 ```bash
 node scripts/convert-export.mjs path/to/raw-export.json
 ```
 
-It flattens the dictionary, strips `divIcon`, drops records without
-coordinates, and writes `public/data/projects.json`.
+Flattens the dictionary, strips `divIcon`, drops records without coordinates,
+and writes `public/data/projects.json`.
+
+### Scheduled, straight from the IMS
+
+```bash
+cp .env.example .env.local     # fill in IMS_EXPORT_URL, secrets
+npm run data:sync
+```
+
+[sync-from-ims.mjs](scripts/sync-from-ims.mjs) fetches the export, flattens it,
+writes the file **atomically** (temp file → parse check → rename), then pings
+`/api/revalidate` so the server-rendered headline figures refresh immediately
+rather than waiting for the hourly revalidate.
+
+It refuses to publish when:
+
+- the export contains no plottable projects;
+- the record count drops by more than `IMS_MAX_SHRINK` (default 50%) versus the
+  live file — the signature of a partial or half-finished export;
+- the response is not valid JSON, or the write does not parse back.
+
+In every failure case the previously published file is left untouched and the
+exit code is non-zero, so a cron job will surface the failure instead of quietly
+blanking the public map. Override a genuine large drop with `IMS_MAX_SHRINK=1`.
+
+Schedule it hourly or nightly — Task Scheduler on Windows, or cron:
+
+```bash
+0 * * * * cd /srv/rdc-portal && npm run data:sync >> /var/log/rdc-sync.log 2>&1
+```
+
+### The export endpoint the IMS needs to expose
+
+One endpoint returning the JSON contract above. Anything the loader tolerates is
+fine, so the dictionary shape the IMS already produces works as-is. A minimal
+PHP sketch — **replace the column names with the real ones**:
+
+```php
+<?php
+header('Content-Type: application/json');
+
+// Match this against $_SERVER['HTTP_AUTHORIZATION'] if the endpoint is not public.
+$sql = "SELECT
+          p.project_id                        AS id,
+          p.project_title                     AS name,
+          a.agency_acronym                    AS agency,
+          a.agency_id                         AS agency_id,
+          p.classification                    AS classification,
+          p.indicative_cost                   AS cost,
+          CONCAT(prov.name, ' — ', p.district) AS district,
+          p.fiscal_year                       AS fiscal_year,
+          CONCAT(p.latitude, ', ', p.longitude) AS geolocation,
+          s.status_label                      AS status,
+          p.target_completion                 AS target_date,
+          p.tier                              AS tier_type,
+          p.typology                          AS typology,
+          s.pin_color                         AS pin_color
+        FROM projects p
+        JOIN agencies a  ON a.agency_id  = p.agency_id
+        JOIN statuses s  ON s.status_id  = p.status_id
+        LEFT JOIN provinces prov ON prov.id = p.province_id
+        WHERE p.is_published = 1            -- only what the public may see
+          AND p.latitude IS NOT NULL
+          AND p.longitude IS NOT NULL";
+
+$rows = $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+
+echo json_encode([
+  'meta'     => ['source' => 'RDC 8 IMS', 'generated_at' => date('c')],
+  'projects' => $rows,
+]);
+```
+
+Two things worth getting right on the IMS side:
+
+- **Gate it on a published/approved flag.** The portal plots whatever it is
+  given, so the endpoint is the access-control boundary. Anything not cleared
+  for public release must not appear in the query.
+- **Send `district` as `"Province — District"`** if you want the province
+  filter to populate; the loader derives province by splitting on the dash.
+  Without it, that control simply hides itself.
+
+`pin_color` continues to drive marker colour, so the marker PNGs under
+`assets/img/markers/` in the current system are no longer needed — the portal
+draws its pins as inline SVG and tints them from that value.
 
 ### `public/data/site.json`
 
@@ -128,7 +223,7 @@ touches the list only, never the map layer.
 | Concern | Approach |
 | --- | --- |
 | Markers | Plain Leaflet + `leaflet.markercluster` driven imperatively — React never reconciles 10,000 marker components. Filtering rebuilds the layer with one `clearLayers()` + `addLayers()` batch. |
-| Marker icons | One shared `L.DivIcon` per distinct `pin_color` (≈8 objects, not 10,000), styled in CSS. |
+| Marker icons | One shared `L.DivIcon` per distinct `pin_color` (≈8 objects, not 10,000). Pins are inline SVG teardrops tinted from that value — no per-marker image request and no marker PNGs to ship. |
 | Off-screen markers | `removeOutsideVisibleBounds` plus `chunkedLoading`, so the initial clustering pass never blocks a frame for long. |
 | Popups | Built on open via `bindPopup(fn)`, not pre-rendered for every record. |
 | Results list | Fixed-height windowing ([useVirtualList](src/hooks/useVirtualList.ts)) — every match is listed and scrollable while ~20 cards exist in the DOM. |
@@ -145,6 +240,37 @@ The map deliberately does **not** capture the scroll wheel — plain scrolling
 moves the page, and zooming needs <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + wheel, the
 zoom buttons, or pinch on touch.
 
+## Map symbols
+
+**Pins** are teardrops tinted by `pin_color`, anchored at the tip so they point
+at the real coordinate. The project selected in the results list swells to 135%
+and gains a gold ring, so you can see which one you clicked.
+
+**Merged pins** are coloured by how many projects they hold, on a warm
+sequential ramp — the denser the area, the hotter the bubble:
+
+| Projects in group | Colour |
+| --- | --- |
+| 2 – 9 | amber 300 |
+| 10 – 49 | amber 400 |
+| 50 – 199 | orange 500 |
+| 200 – 999 | orange 600 |
+| 1,000+ | red 700 |
+
+Diameter grows with the band too, and the two lightest steps carry dark labels
+so the count stays legible. The scale lives in one place —
+[mapStyles.ts](src/lib/mapStyles.ts) — and both the map and the on-page legend
+read from it, so they cannot drift apart. Adjust the breakpoints there.
+
+## Full-screen mode
+
+**Full screen** on the map header takes the filters panel and the map to the
+whole viewport; <kbd>Esc</kbd> or **Exit full screen** returns. This is a
+viewport overlay rather than the browser Fullscreen API on purpose — the native
+API hides the OS chrome, which is disorienting on a public information page, and
+it breaks Escape and back-button expectations. Page scrolling is locked while
+open, and Leaflet is re-measured on the resize.
+
 ## Structure
 
 ```
@@ -157,11 +283,14 @@ public/images/
   hero/                  hero slideshow photographs
 scripts/
   generate-dataset.mjs   deterministic 10k sample dataset
-  convert-export.mjs     raw IMS export -> portal format
+  convert-export.mjs     raw IMS export file -> portal format
+  sync-from-ims.mjs      scheduled pull from the IMS, atomic publish
+  lib/flatten.mjs        conversion shared by both of the above
 src/app/
   layout.tsx             metadata, fonts, skip link
   page.tsx               server shell composing every section
   globals.css            theme + Leaflet skin (pins, clusters, popups)
+  api/revalidate/        POST hook the sync job calls after publishing
 src/components/
   map/ProjectMap.tsx     Leaflet + cluster engine (client only)
   map/DynamicMap.tsx     ssr:false loader
@@ -170,8 +299,9 @@ src/components/
   explorer/ProjectList.tsx     virtualized results
   site/                  TopBar, Header, Hero, HeroSlideshow, Announcements,
                          Services, Transparency, Footer, Seal
-src/hooks/               useDebouncedValue, useVirtualList
-src/lib/                 types, normalize, format, costRanges, server-data
+src/hooks/               useDebouncedValue, useVirtualList, useFullscreen
+src/lib/                 types, normalize, format, costRanges, mapStyles,
+                         server-data
 ```
 
 ## Notes for going live

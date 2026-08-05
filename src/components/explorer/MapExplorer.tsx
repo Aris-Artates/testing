@@ -15,6 +15,8 @@ import {
   Layers,
   List,
   Map as MapIcon,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 
 import DynamicMap from "@/components/map/DynamicMap";
@@ -22,7 +24,9 @@ import type { MapBounds } from "@/components/map/ProjectMap";
 import FilterControls from "./FilterControls";
 import ProjectList from "./ProjectList";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { costRangeById, SORT_OPTIONS } from "@/lib/costRanges";
+import { CLUSTER_SCALE } from "@/lib/mapStyles";
 import { normalizeDataset } from "@/lib/normalize";
 import { formatCount, formatPesoCompact } from "@/lib/format";
 import {
@@ -44,6 +48,7 @@ export default function MapExplorer() {
   const [bounds, setBounds] = useState<MapBounds | null>(null);
   const [syncToView, setSyncToView] = useState(false);
   const [mobileView, setMobileView] = useState<"map" | "list">("map");
+  const { expanded, toggle, exit } = useFullscreen();
 
   const debouncedSearch = useDebouncedValue(filters.search);
 
@@ -227,15 +232,25 @@ export default function MapExplorer() {
             the filters to narrow the view.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={downloadCsv}
-          disabled={filtered.length === 0}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-blue-500 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Download className="h-4 w-4" aria-hidden />
-          Download results (CSV)
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={downloadCsv}
+            disabled={filtered.length === 0}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-blue-500 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" aria-hidden />
+            Download results (CSV)
+          </button>
+          <button
+            type="button"
+            onClick={toggle}
+            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800"
+          >
+            <Maximize2 className="h-4 w-4" aria-hidden />
+            Full screen
+          </button>
+        </div>
       </div>
 
       {/* Live figures for the current selection */}
@@ -267,29 +282,76 @@ export default function MapExplorer() {
         />
       </div>
 
-      {/* Mobile map/list switch */}
-      <div className="mb-3 flex gap-2 lg:hidden">
-        <TabButton
-          active={mobileView === "map"}
-          onClick={() => setMobileView("map")}
-          icon={<MapIcon className="h-4 w-4" aria-hidden />}
-          label="Map"
-        />
-        <TabButton
-          active={mobileView === "list"}
-          onClick={() => setMobileView("list")}
-          icon={<List className="h-4 w-4" aria-hidden />}
-          label={`Results (${formatCount(listed.length)})`}
-        />
-      </div>
+      {/* In full screen the explorer becomes a viewport overlay; otherwise this
+          wrapper disappears and the panels lay out inline. */}
+      <div
+        className={
+          expanded
+            ? "fixed inset-0 z-[1000] flex flex-col gap-3 bg-slate-100 p-3 sm:p-4"
+            : "contents"
+        }
+        {...(expanded
+          ? {
+              role: "dialog" as const,
+              "aria-modal": true,
+              "aria-label": "Regional Investment Map, full screen",
+            }
+          : {})}
+      >
+        {expanded && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+            <div className="flex items-center gap-3">
+              <p className="text-sm font-bold text-slate-900">
+                Regional Investment Map
+              </p>
+              <p className="hidden text-xs text-slate-500 sm:block">
+                {dataset ? formatCount(filtered.length) : "—"} projects plotted ·{" "}
+                {dataset ? formatPesoCompact(summary.cost) : "—"}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="hidden text-[11px] text-slate-400 sm:inline">
+                Press Esc to close
+              </span>
+              <button
+                type="button"
+                onClick={exit}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-blue-500 hover:text-blue-700"
+              >
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden />
+                Exit full screen
+              </button>
+            </div>
+          </div>
+        )}
 
-      <div className="grid gap-4 lg:grid-cols-3 lg:items-stretch">
-        {/* Results panel */}
+        {/* Mobile map/list switch */}
+        <div className={`flex gap-2 lg:hidden ${expanded ? "" : "mb-3"}`}>
+          <TabButton
+            active={mobileView === "map"}
+            onClick={() => setMobileView("map")}
+            icon={<MapIcon className="h-4 w-4" aria-hidden />}
+            label="Map"
+          />
+          <TabButton
+            active={mobileView === "list"}
+            onClick={() => setMobileView("list")}
+            icon={<List className="h-4 w-4" aria-hidden />}
+            label={`Results (${formatCount(listed.length)})`}
+          />
+        </div>
+
         <div
-          className={`flex h-[560px] flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:h-[660px] ${
-            mobileView === "list" ? "flex" : "hidden lg:flex"
+          className={`grid gap-4 lg:grid-cols-3 ${
+            expanded ? "min-h-0 flex-1" : "lg:items-stretch"
           }`}
         >
+          {/* Results panel */}
+          <div
+            className={`flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ${
+              expanded ? "min-h-0 h-full" : "h-[560px] lg:h-[660px]"
+            } ${mobileView === "list" ? "flex" : "hidden lg:flex"}`}
+          >
           <FilterControls
             facets={dataset?.facets ?? EMPTY_FACETS}
             filters={filters}
@@ -346,58 +408,106 @@ export default function MapExplorer() {
             </div>
           </div>
 
-          {dataset ? (
-            <ProjectList
-              projects={listed}
-              selectedId={selectedId}
-              onSelect={handleSelect}
-            />
-          ) : (
-            <SkeletonList />
-          )}
-        </div>
+            {dataset ? (
+              <ProjectList
+                projects={listed}
+                selectedId={selectedId}
+                onSelect={handleSelect}
+              />
+            ) : (
+              <SkeletonList />
+            )}
+          </div>
 
-        {/* Map */}
-        <div
-          className={`h-[560px] rounded-2xl border border-slate-200 bg-white p-2 shadow-sm lg:col-span-2 lg:h-[660px] ${
-            mobileView === "map" ? "block" : "hidden lg:block"
-          }`}
-        >
-          <DynamicMap
-            projects={filtered}
-            selectedId={selectedId}
-            onSelect={handleMapSelect}
-            onBoundsChange={handleBounds}
-          />
+          {/* Map */}
+          <div
+            className={`rounded-2xl border border-slate-200 bg-white p-2 shadow-sm lg:col-span-2 ${
+              expanded ? "min-h-0 h-full" : "h-[560px] lg:h-[660px]"
+            } ${mobileView === "map" ? "block" : "hidden lg:block"}`}
+          >
+            <DynamicMap
+              projects={filtered}
+              selectedId={selectedId}
+              onSelect={handleMapSelect}
+              onBoundsChange={handleBounds}
+            />
+          </div>
         </div>
       </div>
 
-      {legend.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 shadow-sm">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-            <Layers className="h-3.5 w-3.5" aria-hidden />
-            Legend
-          </span>
-          {legend.map((item) => (
-            <span key={item.status} className="inline-flex items-center gap-1.5">
-              <span
-                className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
-                style={{ background: item.color }}
-                aria-hidden
-              />
-              {item.status}
-            </span>
-          ))}
-          {dataset && dataset.skipped > 0 && (
-            <span className="ml-auto text-slate-400">
-              {formatCount(dataset.skipped)} record
-              {dataset.skipped === 1 ? "" : "s"} without map coordinates are not
-              plotted.
-            </span>
-          )}
+      <div className={`mt-4 grid gap-3 lg:grid-cols-2 ${expanded ? "hidden" : ""}`}>
+        {legend.length > 0 && (
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 shadow-sm">
+            <p className="mb-2 inline-flex items-center gap-1.5 font-semibold text-slate-700">
+              <Layers className="h-3.5 w-3.5" aria-hidden />
+              Pin colour — project status
+            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {legend.map((item) => (
+                <span
+                  key={item.status}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <PinSwatch color={item.color} />
+                  {item.status}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* The cluster ramp is read straight from the same scale the map uses. */}
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 shadow-sm">
+          <p className="mb-2 font-semibold text-slate-700">
+            Merged pin colour — projects in the group
+          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {CLUSTER_SCALE.map((step) => (
+              <span key={step.min} className="inline-flex items-center gap-1.5">
+                <span
+                  className="inline-flex h-4 w-4 items-center justify-center rounded-full border-2 border-white shadow-sm"
+                  style={{ background: step.fill }}
+                  aria-hidden
+                />
+                {step.label}
+              </span>
+            ))}
+          </div>
+          <p className="mt-2 text-[11px] text-slate-400">
+            Zoom in, or click a merged pin, to break it apart.
+            {dataset && dataset.skipped > 0 && (
+              <>
+                {" "}
+                {formatCount(dataset.skipped)} record
+                {dataset.skipped === 1 ? "" : "s"} without coordinates are not
+                plotted.
+              </>
+            )}
+          </p>
         </div>
-      )}
+      </div>
     </section>
+  );
+}
+
+/** Miniature of the map pin, so the legend matches what is on the map. */
+function PinSwatch({ color }: { color: string }) {
+  return (
+    <svg
+      width="11"
+      height="16"
+      viewBox="0 0 26 38"
+      aria-hidden
+      className="shrink-0"
+    >
+      <path
+        d="M13 37.2C13 37.2 25 22.6 25 13A12 12 0 1 0 1 13c0 9.6 12 24.2 12 24.2z"
+        fill={color}
+        stroke="#ffffff"
+        strokeWidth="2"
+      />
+      <circle cx="13" cy="13" r="4.4" fill="#ffffff" fillOpacity="0.92" />
+    </svg>
   );
 }
 
