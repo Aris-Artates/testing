@@ -8,16 +8,30 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Download, Layers, List, Map as MapIcon, Crosshair } from "lucide-react";
+import {
+  ArrowDownWideNarrow,
+  Crosshair,
+  Download,
+  Layers,
+  List,
+  Map as MapIcon,
+} from "lucide-react";
 
 import DynamicMap from "@/components/map/DynamicMap";
 import type { MapBounds } from "@/components/map/ProjectMap";
 import FilterControls from "./FilterControls";
 import ProjectList from "./ProjectList";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { costRangeById, SORT_OPTIONS } from "@/lib/costRanges";
 import { normalizeDataset } from "@/lib/normalize";
 import { formatCount, formatPesoCompact } from "@/lib/format";
-import { EMPTY_FILTERS, type Dataset, type Filters, type Project } from "@/lib/types";
+import {
+  EMPTY_FACETS,
+  EMPTY_FILTERS,
+  type Dataset,
+  type Filters,
+  type Project,
+} from "@/lib/types";
 
 const DATA_URL = "/data/projects.json";
 
@@ -56,16 +70,32 @@ export default function MapExplorer() {
   /** Attribute filters — this is what the map plots. */
   const filtered = useMemo(() => {
     const needle = debouncedSearch.trim().toLowerCase();
-    const { agency, status, fiscalYear, typology } = filters;
+    const {
+      agency,
+      status,
+      fiscalYear,
+      typology,
+      tier,
+      classification,
+      province,
+      costRange,
+    } = filters;
+    const band = costRange === "ALL" ? undefined : costRangeById(costRange);
+
     if (
       !needle &&
+      !band &&
       agency === "ALL" &&
       status === "ALL" &&
       fiscalYear === "ALL" &&
-      typology === "ALL"
+      typology === "ALL" &&
+      tier === "ALL" &&
+      classification === "ALL" &&
+      province === "ALL"
     ) {
       return projects;
     }
+
     const out: Project[] = [];
     for (let i = 0; i < projects.length; i++) {
       const p = projects[i];
@@ -73,6 +103,10 @@ export default function MapExplorer() {
       if (status !== "ALL" && p.status !== status) continue;
       if (fiscalYear !== "ALL" && p.fiscalYear !== fiscalYear) continue;
       if (typology !== "ALL" && p.typology !== typology) continue;
+      if (tier !== "ALL" && p.tierType !== tier) continue;
+      if (classification !== "ALL" && p.classification !== classification) continue;
+      if (province !== "ALL" && p.province !== province) continue;
+      if (band && (p.costValue < band.min || p.costValue >= band.max)) continue;
       if (needle && !p.search.includes(needle)) continue;
       out.push(p);
     }
@@ -97,7 +131,22 @@ export default function MapExplorer() {
     return out;
   }, [filtered, bounds]);
 
-  const listed = syncToView ? inView : filtered;
+  /** Sorting is a reading aid for the panel, so the map layer is left alone. */
+  const listed = useMemo(() => {
+    const base = syncToView ? inView : filtered;
+    if (filters.sort === "default") return base;
+    const copy = base.slice();
+    switch (filters.sort) {
+      case "cost-desc":
+        return copy.sort((a, b) => b.costValue - a.costValue);
+      case "cost-asc":
+        return copy.sort((a, b) => a.costValue - b.costValue);
+      case "name":
+        return copy.sort((a, b) => a.name.localeCompare(b.name));
+      default:
+        return base;
+    }
+  }, [syncToView, inView, filtered, filters.sort]);
 
   const summary = useMemo(() => {
     let cost = 0;
@@ -109,15 +158,22 @@ export default function MapExplorer() {
     return { cost, agencies: agencies.size };
   }, [filtered]);
 
-  const activeFilterCount = useMemo(
+  const advancedFilterCount = useMemo(
     () =>
-      (filters.search.trim() ? 1 : 0) +
-      (filters.agency !== "ALL" ? 1 : 0) +
-      (filters.status !== "ALL" ? 1 : 0) +
       (filters.fiscalYear !== "ALL" ? 1 : 0) +
-      (filters.typology !== "ALL" ? 1 : 0),
+      (filters.typology !== "ALL" ? 1 : 0) +
+      (filters.province !== "ALL" ? 1 : 0) +
+      (filters.tier !== "ALL" ? 1 : 0) +
+      (filters.classification !== "ALL" ? 1 : 0),
     [filters],
   );
+
+  const activeFilterCount =
+    advancedFilterCount +
+    (filters.search.trim() ? 1 : 0) +
+    (filters.agency !== "ALL" ? 1 : 0) +
+    (filters.status !== "ALL" ? 1 : 0) +
+    (filters.costRange !== "ALL" ? 1 : 0);
 
   const legend = useMemo(() => {
     const seen = new Map<string, string>();
@@ -235,36 +291,59 @@ export default function MapExplorer() {
           }`}
         >
           <FilterControls
-            facets={
-              dataset?.facets ?? {
-                agencies: [],
-                statuses: [],
-                fiscalYears: [],
-                typologies: [],
-                tiers: [],
-              }
-            }
+            facets={dataset?.facets ?? EMPTY_FACETS}
             filters={filters}
             onChange={setFilters}
             onReset={() => setFilters(EMPTY_FILTERS)}
             activeCount={activeFilterCount}
+            advancedCount={advancedFilterCount}
           />
 
-          <div className="my-3 flex items-center justify-between border-y border-slate-100 py-2">
-            <p className="text-xs font-semibold text-slate-600">
-              {dataset ? formatCount(listed.length) : "—"} result
-              {listed.length === 1 ? "" : "s"}
-            </p>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
-              <input
-                type="checkbox"
-                checked={syncToView}
-                onChange={(e) => setSyncToView(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600"
-              />
-              <Crosshair className="h-3.5 w-3.5 text-slate-400" aria-hidden />
-              Match map view
-            </label>
+          <div className="my-3 space-y-2 border-y border-slate-100 py-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-slate-600">
+                {dataset ? formatCount(listed.length) : "—"} result
+                {listed.length === 1 ? "" : "s"}
+              </p>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={syncToView}
+                  onChange={(e) => setSyncToView(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600"
+                />
+                <Crosshair className="h-3.5 w-3.5 text-slate-400" aria-hidden />
+                Match map view
+              </label>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-500">
+                {filtered.length > 0
+                  ? `Total ${formatPesoCompact(summary.cost)}`
+                  : "No budget in range"}
+              </span>
+              <label className="inline-flex items-center gap-1.5">
+                <span className="sr-only">Sort results</span>
+                <ArrowDownWideNarrow
+                  className="h-3.5 w-3.5 text-slate-400"
+                  aria-hidden
+                />
+                <select
+                  value={filters.sort}
+                  onChange={(e) =>
+                    setFilters({ ...filters, sort: e.target.value })
+                  }
+                  aria-label="Sort results"
+                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-600 outline-none focus:border-blue-600"
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
           </div>
 
           {dataset ? (
@@ -411,6 +490,9 @@ function useCsvDownload(projects: Project[]) {
       "fiscal_year",
       "tier_type",
       "typology",
+      "classification",
+      "province",
+      "district",
       "cost",
       "latitude",
       "longitude",
@@ -427,6 +509,9 @@ function useCsvDownload(projects: Project[]) {
           p.fiscalYear,
           p.tierType,
           p.typology,
+          p.classification,
+          p.province,
+          p.district,
           String(p.costValue),
           String(p.lat),
           String(p.lng),

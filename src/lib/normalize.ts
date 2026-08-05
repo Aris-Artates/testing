@@ -58,6 +58,8 @@ export function normalizeDataset(payload: unknown): Dataset {
   const fiscalYears = new Set<string>();
   const typologies = new Set<string>();
   const tiers = new Set<string>();
+  const classifications = new Set<string>();
+  const provinces = new Set<string>();
   let skipped = 0;
 
   for (let i = 0; i < rawProjects.length; i++) {
@@ -83,6 +85,9 @@ export function normalizeDataset(payload: unknown): Dataset {
     const fiscalYear = str(raw.fiscal_year);
     const typology = str(raw.typology);
     const tierType = str(raw.tier_type);
+    const classification = str(raw.classification);
+    const district = str(raw.district);
+    const province = parseProvince(district);
     const name = str(raw.name, "Untitled project");
     const id = str(raw.id, `row-${i}`);
 
@@ -91,16 +96,20 @@ export function normalizeDataset(payload: unknown): Dataset {
     if (fiscalYear) fiscalYears.add(fiscalYear);
     if (typology) typologies.add(typology);
     if (tierType) tiers.add(tierType);
+    if (classification && classification.toLowerCase() !== "none") {
+      classifications.add(classification);
+    }
+    if (province) provinces.add(province);
 
     projects.push({
       id,
       name,
       agency,
       agencyId: str(raw.agency_id),
-      classification: str(raw.classification),
+      classification,
       cost: str(raw.cost, "—"),
       costValue: parseCost(raw.cost),
-      district: str(raw.district),
+      district,
       fiscalYear,
       lat: coords[0],
       lng: coords[1],
@@ -109,7 +118,8 @@ export function normalizeDataset(payload: unknown): Dataset {
       tierType,
       typology,
       pinColor: str(raw.pin_color, DEFAULT_PIN),
-      search: `${name} ${id} ${agency} ${str(raw.district)}`.toLowerCase(),
+      province,
+      search: `${name} ${id} ${agency} ${district}`.toLowerCase(),
     });
   }
 
@@ -124,6 +134,8 @@ export function normalizeDataset(payload: unknown): Dataset {
     fiscalYears: sorted(fiscalYears).reverse(),
     typologies: sorted(typologies),
     tiers: sorted(tiers),
+    classifications: sorted(classifications),
+    provinces: sorted(provinces),
   };
 
   return {
@@ -136,4 +148,15 @@ export function normalizeDataset(payload: unknown): Dataset {
 
 function sorted(set: Set<string>): string[] {
   return Array.from(set).sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * District strings arrive as "Leyte — 1st District", "Samar - 2nd District", or
+ * just "1st District". Only the first form carries a province.
+ */
+function parseProvince(district: string): string {
+  if (!district) return "";
+  const parts = district.split(/\s[—–-]\s/);
+  if (parts.length < 2) return "";
+  return parts[0].trim();
 }

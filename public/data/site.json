@@ -11,7 +11,39 @@
     "title": "Every regional development project, on one public map.",
     "subtitle": "Search and inspect the programs and projects endorsed to the Regional Development Council VIII — their implementing agency, indicative cost, funding tier, and exact location across the six provinces of Eastern Visayas.",
     "primaryCta": { "label": "Explore the investment map", "href": "#map" },
-    "secondaryCta": { "label": "Read announcements", "href": "#announcements" }
+    "secondaryCta": { "label": "Read announcements", "href": "#announcements" },
+    "slides": [
+      {
+        "src": "/images/hero/council-session.jpg",
+        "alt": "RDC VIII Full Council in session reviewing the summary of agency-proposed FY 2026 programs and projects",
+        "caption": "Full Council reviews the FY 2026 investment program",
+        "position": "50% 45%"
+      },
+      {
+        "src": "/images/hero/recognition.jpg",
+        "alt": "Council officials presenting a plaque of recognition at an RDC VIII Eastern Visayas event",
+        "caption": "Recognition of partner agencies, RDC VIII",
+        "position": "50% 30%"
+      },
+      {
+        "src": "/images/hero/regional-office.jpg",
+        "alt": "Regional officials in discussion at the DICT Regional Office VIII in Tacloban City",
+        "caption": "Coordination with regional line agencies",
+        "position": "50% 40%"
+      },
+      {
+        "src": "/images/hero/public-briefing.jpg",
+        "alt": "A regional official addressing the public from a lectern during a community outreach activity",
+        "caption": "Bringing government services closer to the public",
+        "position": "45% 68%"
+      },
+      {
+        "src": "/images/hero/rdc8-marker.jpg",
+        "alt": "The RDC 8 marker letters displayed at the foot of the stairway in the council building",
+        "caption": "RDC VIII, Government Center, Palo, Leyte",
+        "position": "50% 82%"
+      }
+    ]
   },
   "announcements": [
     {

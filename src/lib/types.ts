@@ -44,6 +44,8 @@ export interface Project {
   tierType: string;
   typology: string;
   pinColor: string;
+  /** Province parsed off `district` ("Leyte — 1st District" -> "Leyte"). */
+  province: string;
   /** Pre-lowercased haystack so filtering never calls toLowerCase() in a hot loop. */
   search: string;
 }
@@ -54,6 +56,8 @@ export interface Facets {
   fiscalYears: string[];
   typologies: string[];
   tiers: string[];
+  classifications: string[];
+  provinces: string[];
 }
 
 export interface Dataset {
@@ -78,6 +82,13 @@ export interface Filters {
   status: string;
   fiscalYear: string;
   typology: string;
+  tier: string;
+  classification: string;
+  province: string;
+  /** Id from COST_RANGES, or "ALL". */
+  costRange: string;
+  /** Id from SORT_OPTIONS — orders the results panel, not the map. */
+  sort: string;
 }
 
 export const EMPTY_FILTERS: Filters = {
@@ -86,6 +97,21 @@ export const EMPTY_FILTERS: Filters = {
   status: "ALL",
   fiscalYear: "ALL",
   typology: "ALL",
+  tier: "ALL",
+  classification: "ALL",
+  province: "ALL",
+  costRange: "ALL",
+  sort: "default",
+};
+
+export const EMPTY_FACETS: Facets = {
+  agencies: [],
+  statuses: [],
+  fiscalYears: [],
+  typologies: [],
+  tiers: [],
+  classifications: [],
+  provinces: [],
 };
 
 /* ------------------------------------------------------------------ */
@@ -108,6 +134,16 @@ export interface Announcement {
   href?: string;
 }
 
+export interface HeroSlide {
+  src: string;
+  /** Describes the photograph for screen readers. */
+  alt: string;
+  /** Optional credit line shown under the slide indicators. */
+  caption?: string;
+  /** CSS object-position, e.g. "50% 35%" — keeps faces out of the crop. */
+  position?: string;
+}
+
 export interface SiteConfig {
   agency: {
     short: string;
@@ -122,6 +158,7 @@ export interface SiteConfig {
     subtitle: string;
     primaryCta: SiteLink;
     secondaryCta: SiteLink;
+    slides?: HeroSlide[];
   };
   announcements: Announcement[];
   services: SiteLink[];

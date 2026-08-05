@@ -74,12 +74,54 @@ coordinates, and writes `public/data/projects.json`.
 
 ### `public/data/site.json`
 
-Hero copy, announcements, citizen services, transparency links, contact block,
-and footer links. Edit the file, redeploy (or wait for the hourly revalidate),
-and the front page updates.
+Hero copy, **hero slideshow**, announcements, citizen services, transparency
+links, contact block, and footer links. Edit the file, redeploy (or wait for the
+hourly revalidate), and the front page updates.
+
+The hero background is a cross-fading photo slideshow driven by `hero.slides`:
+
+```jsonc
+{
+  "src": "/images/hero/council-session.jpg",
+  "alt": "RDC VIII Full Council in session…",   // read by screen readers
+  "caption": "Full Council reviews the FY 2026 investment program",
+  "position": "50% 45%"                          // CSS object-position
+}
+```
+
+Add, remove, or reorder entries — the indicator dots follow. `position` is the
+focal point of the crop; raise the second value to push the frame lower down the
+photograph (useful for portrait shots, where the default centre crop can land on
+the wrong part of the scene). Drop new photos in `public/images/hero/`. The
+first slide is preloaded with `priority`; the rest load lazily.
 
 > The phone number and email in `site.json` are placeholders. Replace them
 > before publishing.
+
+## Filtering
+
+The results panel and the map share one filter set:
+
+| Filter | Source | Notes |
+| --- | --- | --- |
+| Free text | `name`, `id`, `agency`, `district` | debounced, matched against a precomputed lowercase haystack |
+| Implementing agency | `agency` / `agency_list` | |
+| Status | `status` | also drives the map legend colours |
+| **Budget** | parsed from `cost` | six bands: under ₱10 M, ₱10–50 M, ₱50–200 M, ₱200 M–₱1 B, over ₱1 B, and *no indicated cost* — edit them in [costRanges.ts](src/lib/costRanges.ts) |
+| Fiscal year | `fiscal_year` | |
+| Typology | `typology` | |
+| Province | derived from `district` | splits `"Leyte — 1st District"` on the dash; hidden when no record carries a province |
+| Funding tier | `tier_type` | |
+| Fund source | `classification` | `"none"` is treated as unset |
+
+Fiscal year, typology, province, tier, and fund source sit behind a **More
+filters** disclosure with a count badge, so the panel opens uncluttered. Any
+facet with no values in the dataset hides its control rather than rendering an
+empty dropdown. The results panel can also be sorted by budget or name — sorting
+touches the list only, never the map layer.
+
+`Match map view` narrows the list to what is currently on screen, and
+`Download results (CSV)` exports exactly the current selection.
 
 ## How it stays fast at 10,000 records
 
@@ -108,7 +150,11 @@ zoom buttons, or pinch on touch.
 ```
 public/data/
   projects.json          the project register (generated or converted)
-  site.json              front-page copy, announcements, links, contact
+  site.json              front-page copy, hero slides, announcements, contact
+public/images/
+  rdc8-ims-logo.png      full RDC8 - IMS logo
+  rdc8-mark.png          logo mark alone, used in the header and footer
+  hero/                  hero slideshow photographs
 scripts/
   generate-dataset.mjs   deterministic 10k sample dataset
   convert-export.mjs     raw IMS export -> portal format
@@ -122,18 +168,21 @@ src/components/
   explorer/MapExplorer.tsx     data fetch, filter state, live metrics
   explorer/FilterControls.tsx
   explorer/ProjectList.tsx     virtualized results
-  site/                  TopBar, Header, Hero, Announcements, Services,
-                         Transparency, Footer, Seal
+  site/                  TopBar, Header, Hero, HeroSlideshow, Announcements,
+                         Services, Transparency, Footer, Seal
 src/hooks/               useDebouncedValue, useVirtualList
-src/lib/                 types, normalize, format, server-data
+src/lib/                 types, normalize, format, costRanges, server-data
 ```
 
 ## Notes for going live
 
-- The council seal in [Seal.tsx](src/components/site/Seal.tsx) is a placeholder
-  mark — swap in the official artwork.
 - The sample dataset is synthetic. Names, costs, and coordinates are generated;
   replace it with a real export before publishing.
+- Two hero photographs had a DICT regional-office branding bar along the bottom;
+  it was cropped off so it would not read as the council's own banner. The
+  `public-briefing` photo was shot at a mall venue — the storefront signage
+  behind the speaker is cropped down but still faintly visible. Remove that
+  entry from `hero.slides` if it should not appear.
 - `public/data/projects.json` is ~3.9 MB uncompressed (~500 KB gzipped). If that
   matters on regional connections, serve it compressed, or drop unused fields in
   `convert-export.mjs`.
